@@ -21,3 +21,8 @@ spec:
         ports:
         - containerPort: 80
           name: vote
+        env:
+        - name: OPTION_A
+          value: "23521717 - Nguyễn Anh Tuấn"
+        - name: OPTION_B
+          value: "23521728 - Tạ Quốc Tuấn"

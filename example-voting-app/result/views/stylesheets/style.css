@@ -60,12 +60,14 @@ body{
   transition: all 300ms linear;
   line-height:1.3em;
   background:#fff;
-  box-shadow: 10px 0 0 #fff, -10px 0 0 #fff;
+  box-shadow: 0 4px 12px rgba(0,0,0,0.1);
   vertical-align:middle;
-  font-size:40px;
+  font-size:20px;
   font-weight: 600;
-  width: 450px;
-  height: 200px;
+  width: 620px;
+  max-width: 90vw;
+  height: 220px;
+  border-radius: 8px;
 }
 #choice a{
   text-decoration:none;
@@ -80,12 +82,20 @@ body{
   position: relative;
   top: 50%;
   transform: translateY(-50%);
-  text-align: left;
-  padding-left: 50px;
+  text-align: center;
+  padding: 10px 15px;
 }
 
 #choice .choice .label{
   text-transform: uppercase;
+  font-size: 15px;
+  line-height: 1.3;
+  margin-bottom: 8px;
+}
+
+#choice .choice .stat{
+  font-size: 36px;
+  font-weight: 700;
 }
 
 #choice .choice.dogs{
