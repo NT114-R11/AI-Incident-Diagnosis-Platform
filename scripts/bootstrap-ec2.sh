@@ -117,7 +117,21 @@ echo "======================================================"
 echo ""
 
 # ==========================================================
-# 7. Summary
+# 7. Clone mã nguồn đề tài về máy (Tự động)
+# ==========================================================
+log "Cloning repository..."
+TARGET_DIR="/home/ubuntu/AI-Incident-Diagnosis-Platform"
+if [ ! -d "$TARGET_DIR" ]; then
+  git clone https://github.com/NT114-R11/AI-Incident-Diagnosis-Platform.git "$TARGET_DIR"
+  chown -R ubuntu:ubuntu "$TARGET_DIR"
+  log "Repository cloned successfully to $TARGET_DIR"
+else
+  log "Repository already exists at $TARGET_DIR, pulling latest changes..."
+  cd "$TARGET_DIR" && git pull origin main || true
+fi
+
+# ==========================================================
+# 8. Summary
 # ==========================================================
 EC2_PUBLIC_IP=$(curl -s http://169.254.169.254/latest/meta-data/public-ipv4 2>/dev/null || echo "N/A")
 
@@ -131,6 +145,7 @@ echo "    ✅ Helm"
 echo "    ✅ ArgoCD CLI"
 echo "    ✅ NGINX Ingress (NodePort 30080/30443)"
 echo "    ✅ ArgoCD (namespace: argocd)"
+echo "    ✅ Repository: ~/AI-Incident-Diagnosis-Platform"
 echo ""
-echo "  Next steps: Run scripts/deploy-platform.sh"
+echo "  Next steps: Run ~/AI-Incident-Diagnosis-Platform/scripts/deploy-platform.sh"
 echo "======================================================"
