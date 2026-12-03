@@ -16,7 +16,7 @@ class KubernetesCollector:
         self.client = client or KubernetesClient()
 
     async def collect(self) -> dict[str, Any]:
-        pods, events, deployments = await asyncio.gather(
+        pods, events, deployments, nodes, services, endpoints, pvcs = await asyncio.gather(
             asyncio.to_thread(
                 self.client.list_pods,
                 self.namespace,
@@ -27,6 +27,19 @@ class KubernetesCollector:
             ),
             asyncio.to_thread(
                 self.client.list_deployments,
+                self.namespace,
+            ),
+            asyncio.to_thread(self.client.list_nodes),
+            asyncio.to_thread(
+                self.client.list_services,
+                self.namespace,
+            ),
+            asyncio.to_thread(
+                self.client.list_endpoints,
+                self.namespace,
+            ),
+            asyncio.to_thread(
+                self.client.list_persistent_volume_claims,
                 self.namespace,
             ),
         )
@@ -40,6 +53,12 @@ class KubernetesCollector:
             "deployments": self._collect_deployments(
                 deployments.items
             ),
+            "nodes": self._collect_nodes(nodes.items),
+            "services": self._collect_services(
+                services.items,
+                endpoints.items,
+            ),
+            "pvcs": self._collect_pvcs(pvcs.items),
         }
 
     @staticmethod
@@ -181,6 +200,86 @@ class KubernetesCollector:
                 "ready_replicas": status.ready_replicas or 0,
                 "available_replicas": status.available_replicas or 0,
                 "updated_replicas": status.updated_replicas or 0,
+            })
+
+        return results
+
+    @staticmethod
+    def _collect_nodes(nodes: list) -> list[dict[str, Any]]:
+        results = []
+
+        for node in nodes:
+            conditions = []
+            for condition in node.status.conditions or []:
+                conditions.append({
+                    "type": condition.type,
+                    "status": condition.status,
+                    "reason": condition.reason,
+                    "message": condition.message,
+                })
+
+            results.append({
+                "name": node.metadata.name,
+                "unschedulable": bool(
+                    getattr(node.spec, "unschedulable", False)
+                ),
+                "conditions": conditions,
+            })
+
+        return results
+
+    @staticmethod
+    def _collect_services(
+        services: list,
+        endpoints: list,
+    ) -> list[dict[str, Any]]:
+        endpoint_counts: dict[str, dict[str, int]] = {}
+
+        for ep in endpoints:
+            ready = 0
+            not_ready = 0
+            for subset in ep.subsets or []:
+                ready += len(subset.addresses or [])
+                not_ready += len(subset.not_ready_addresses or [])
+            endpoint_counts[ep.metadata.name] = {
+                "ready": ready,
+                "not_ready": not_ready,
+            }
+
+        results = []
+
+        for svc in services:
+            counts = endpoint_counts.get(
+                svc.metadata.name,
+                {"ready": 0, "not_ready": 0},
+            )
+            results.append({
+                "name": svc.metadata.name,
+                "namespace": svc.metadata.namespace,
+                "type": svc.spec.type,
+                "selector": svc.spec.selector or {},
+                "ready_endpoints": counts["ready"],
+                "not_ready_endpoints": counts["not_ready"],
+            })
+
+        return results
+
+    @staticmethod
+    def _collect_pvcs(pvcs: list) -> list[dict[str, Any]]:
+        results = []
+
+        for pvc in pvcs:
+            requests = (
+                pvc.spec.resources.requests
+                if pvc.spec.resources and pvc.spec.resources.requests
+                else {}
+            )
+            results.append({
+                "name": pvc.metadata.name,
+                "namespace": pvc.metadata.namespace,
+                "phase": pvc.status.phase,
+                "storage_class": pvc.spec.storage_class_name,
+                "requested_storage": requests.get("storage"),
             })
 
         return results

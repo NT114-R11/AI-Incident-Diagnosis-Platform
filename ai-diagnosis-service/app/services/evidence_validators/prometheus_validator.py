@@ -7,7 +7,18 @@ from app.services.evidence_validators.common import (is_fresh,is_relevant_target
 def validate_prometheus(data: dict[str, Any], namespace: str | None, pod: str | None, incident_time: datetime | None) -> bool:
     metrics = data.get("metrics", {})
 
-    for metric_name in ("cpu", "memory", "restarts", "pod_phases", "waiting"):
+    for metric_name in (
+        "cpu",
+        "memory",
+        "restarts",
+        "pod_phases",
+        "waiting",
+        "network_rx",
+        "node_conditions",
+        "node_fs_avail",
+        "deployment_replicas",
+        "pvc_phases",
+    ):
         metric_data = metrics.get(metric_name, {})
         results = metric_data.get("result", [])
 

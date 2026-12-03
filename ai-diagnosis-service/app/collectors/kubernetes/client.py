@@ -58,3 +58,33 @@ class KubernetesClient:
             )
         except ApiException as exc:
             raise self._handle_api_error(exc) from exc
+
+    def list_nodes(self):
+        try:
+            return self.core_api.list_node()
+        except ApiException as exc:
+            raise self._handle_api_error(exc) from exc
+
+    def list_services(self, namespace: str):
+        try:
+            return self.core_api.list_namespaced_service(
+                namespace=namespace
+            )
+        except ApiException as exc:
+            raise self._handle_api_error(exc) from exc
+
+    def list_endpoints(self, namespace: str):
+        try:
+            return self.core_api.list_namespaced_endpoints(
+                namespace=namespace
+            )
+        except ApiException as exc:
+            raise self._handle_api_error(exc) from exc
+
+    def list_persistent_volume_claims(self, namespace: str):
+        try:
+            return self.core_api.list_namespaced_persistent_volume_claim(
+                namespace=namespace
+            )
+        except ApiException as exc:
+            raise self._handle_api_error(exc) from exc

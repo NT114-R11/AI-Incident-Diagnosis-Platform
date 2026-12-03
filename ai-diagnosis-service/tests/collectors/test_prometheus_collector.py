@@ -10,6 +10,11 @@ from app.collectors.prometheus.queries import (
     CONTAINER_RESTARTS_QUERY,
     POD_PHASE_QUERY,
     CONTAINER_WAITING_QUERY,
+    NETWORK_RECEIVE_RATE_QUERY,
+    NODE_CONDITION_QUERY,
+    NODE_FILESYSTEM_AVAIL_RATIO_QUERY,
+    DEPLOYMENT_REPLICAS_AVAILABLE_QUERY,
+    PVC_STATUS_PHASE_QUERY,
 )
 
 
@@ -22,6 +27,11 @@ def mock_client():
         {"resultType": "vector", "result": [{"metric": {"container": "vote"}, "value": [1, "1000"]}]},
         {"resultType": "vector", "result": [{"metric": {"container": "vote"}, "value": [1, "2"]}]},
         {"resultType": "vector", "result": [{"metric": {"pod": "vote"}, "value": [1, "1"]}]},
+        {"resultType": "vector", "result": []},
+        {"resultType": "vector", "result": []},
+        {"resultType": "vector", "result": []},
+        {"resultType": "vector", "result": []},
+        {"resultType": "vector", "result": []},
         {"resultType": "vector", "result": []},
     ]
 
@@ -43,6 +53,11 @@ async def test_collect_returns_all_evidence(mock_client):
         "restarts",
         "pod_phases",
         "waiting",
+        "network_rx",
+        "node_conditions",
+        "node_fs_avail",
+        "deployment_replicas",
+        "pvc_phases",
     }
 
     assert metrics["cpu"]["result"][0]["metric"]["container"] == "vote"
@@ -58,7 +73,7 @@ async def test_collect_calls_all_prometheus_queries(mock_client):
 
     await collector.collect()
 
-    assert mock_client.query.call_count == 5
+    assert mock_client.query.call_count == 10
 
     called_queries = {
         call.args[0]
@@ -71,6 +86,11 @@ async def test_collect_calls_all_prometheus_queries(mock_client):
         CONTAINER_RESTARTS_QUERY,
         POD_PHASE_QUERY,
         CONTAINER_WAITING_QUERY,
+        NETWORK_RECEIVE_RATE_QUERY,
+        NODE_CONDITION_QUERY,
+        NODE_FILESYSTEM_AVAIL_RATIO_QUERY,
+        DEPLOYMENT_REPLICAS_AVAILABLE_QUERY,
+        PVC_STATUS_PHASE_QUERY,
     }
 
 

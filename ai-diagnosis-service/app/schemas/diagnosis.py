@@ -22,6 +22,16 @@ DiagnosisCategory = Literal[
     "application_warning",
     "dependency_failure",
     "pod_not_ready",
+    "image_pull_error",
+    "container_config_error",
+    "pod_pending",
+    "replica_unavailable",
+    "service_no_endpoints",
+    "node_not_ready",
+    "node_pressure",
+    "storage_pvc_pending",
+    "node_disk_low",
+    "high_traffic_overload",
 ]
 
 

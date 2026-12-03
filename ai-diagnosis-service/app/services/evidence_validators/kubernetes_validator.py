@@ -32,6 +32,17 @@ def validate_kubernetes(data: dict[str, Any], namespace: str | None, pod: str | 
                 if item.get("namespace") == namespace:
                     return True
 
+            for item in data.get("services", []):
+                if item.get("namespace") == namespace:
+                    return True
+
+            for item in data.get("pvcs", []):
+                if item.get("namespace") == namespace:
+                    return True
+
+        if not namespace and not pod and data.get("nodes"):
+            return True
+
     # Events have their own timestamps.
     for event in data.get("events", []):
         involved_object = event.get("involved_object", {})
