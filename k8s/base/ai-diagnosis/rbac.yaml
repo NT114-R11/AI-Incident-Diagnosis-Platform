@@ -4,7 +4,7 @@ metadata:
   name: ai-diagnosis-reader
 rules:
   - apiGroups: [""]
-    resources: ["pods", "events", "services", "namespaces", "nodes"]
+    resources: ["pods", "events", "services", "endpoints", "persistentvolumeclaims", "namespaces", "nodes"]
     verbs: ["get", "list", "watch"]
   - apiGroups: ["apps"]
     resources: ["deployments", "replicasets", "statefulsets", "daemonsets"]

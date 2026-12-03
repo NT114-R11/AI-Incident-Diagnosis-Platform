@@ -1,0 +1,39 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: diagnosis-replicas-broken
+  namespace: voting-app
+  labels:
+    app: diagnosis-replicas-broken
+    purpose: diagnosis-testing
+spec:
+  replicas: 3
+  selector:
+    matchLabels:
+      app: diagnosis-replicas-broken
+  template:
+    metadata:
+      labels:
+        app: diagnosis-replicas-broken
+        purpose: diagnosis-testing
+    spec:
+      containers:
+        - name: nginx
+          image: nginx:alpine
+          resources:
+            requests:
+              memory: "100Gi"
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: diagnosis-broken-svc
+  namespace: voting-app
+  labels:
+    purpose: diagnosis-testing
+spec:
+  selector:
+    app: non-existent-backend
+  ports:
+    - port: 80
+      targetPort: 80

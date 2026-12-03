@@ -1,0 +1,45 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: diagnosis-traffic-target
+  namespace: voting-app
+  labels:
+    app: diagnosis-traffic-target
+    purpose: diagnosis-testing
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: diagnosis-traffic-target
+  template:
+    metadata:
+      labels:
+        app: diagnosis-traffic-target
+        purpose: diagnosis-testing
+    spec:
+      containers:
+        - name: nginx
+          image: nginx:alpine
+          ports:
+            - containerPort: 80
+          resources:
+            requests:
+              cpu: "20m"
+              memory: "32Mi"
+            limits:
+              cpu: "100m"
+              memory: "64Mi"
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: diagnosis-traffic-target
+  namespace: voting-app
+  labels:
+    purpose: diagnosis-testing
+spec:
+  selector:
+    app: diagnosis-traffic-target
+  ports:
+    - port: 80
+      targetPort: 80

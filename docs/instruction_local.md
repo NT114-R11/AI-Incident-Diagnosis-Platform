@@ -34,7 +34,57 @@ bash k8s/kind/bootstrap-metrics.sh
 The script creates the `voting-local` Kind cluster if it does not already exist, then configures the Kubernetes control-plane and kube-proxy metrics endpoints. There is no need to run `kind create cluster` separately.
 
 Verify:
+```
+docker exec voting-local-control-plane sh -c '
+echo "===== ETCD ====="
+grep "listen-metrics-urls" /etc/kubernetes/manifests/etcd.yaml
 
+echo "===== CONTROLLER MANAGER ====="
+grep "bind-address" /etc/kubernetes/manifests/kube-controller-manager.yaml
+
+echo "===== SCHEDULER ====="
+grep "bind-address" /etc/kubernetes/manifests/kube-scheduler.yaml
+'
+```
+Kết quả mong đợi:
+```
+--listen-metrics-urls=http://0.0.0.0:2381
+--bind-address=0.0.0.0
+--bind-address=0.0.0.0
+```
+Kiểm tra kube-proxy:
+```
+kubectl get configmap kube-proxy \
+  -n kube-system \
+  -o jsonpath='{.data.config\.conf}' | grep metricsBindAddress
+```
+Kết quả:
+```
+metricsBindAddress: 0.0.0.0:10249
+```
+
+```
+for node in \
+  voting-local-control-plane \
+  voting-local-worker \
+  voting-local-worker2
+do
+    echo "===== $node ====="
+
+    docker exec "$node" sh -c \
+      'ss -lntp | grep -E "2381|10249|10257|10259" || true'
+done
+```
+```
+Control-plane node
+0.0.0.0:2381
+0.0.0.0:10257
+0.0.0.0:10259
+0.0.0.0:10249
+
+Worker node 1 và worker node 2
+0.0.0.0:10249
+```
 ```bash
 kind get clusters
 kubectl get nodes -o wide
@@ -83,6 +133,129 @@ kubectl get ingressclass
 ```
 
 The controller configuration in `k8s/kind/nginx-values.yaml` should select the worker node labelled `ingress-ready=true`.
+
+
+
+## 3. Install NGINX Ingress Controller
+
+### 3.1. Label the selected worker node
+
+The current cluster uses `voting-local-worker` as the ingress node.
+
+```bash
+kubectl label node voting-local-worker ingress-ready=true --overwrite
+kubectl get nodes -L ingress-ready
+```
+
+### 3.2. Add the Helm repository
+
+```bash
+helm repo add nginx-stable https://helm.nginx.com/stable
+helm repo update
+```
+
+This project uses the F5 NGINX Ingress Controller chart, not the community `ingress-nginx` chart.
+
+### 3.3. Configure NGINX Ingress Controller
+
+Create or update `k8s/kind/nginx-values.yaml`:
+
+```yaml
+controller:
+  kind: deployment
+  replicaCount: 1
+
+  # Use the worker node network to expose HTTP/HTTPS ports.
+  hostNetwork: true
+  dnsPolicy: ClusterFirstWithHostNet
+
+  # Schedule the controller on the dedicated ingress node.
+  nodeSelector:
+    ingress-ready: "true"
+
+  # Create the NGINX IngressClass.
+  ingressClass:
+    name: nginx
+    create: true
+
+  # Enable Ingress status reporting.
+  reportIngressStatus:
+    enable: true
+    enableLeaderElection: true
+
+  # Publish the local host address in Ingress status.
+  config:
+    entries:
+      external-status-address: "127.0.0.1"
+
+  # Kind extraPortMappings expose ports 80 and 443.
+  service:
+    create: false
+```
+
+The `external-status-address` setting allows NGINX Ingress Controller to publish `127.0.0.1` in the Ingress status. This is required for the local Kind environment so Argo CD can correctly evaluate the Ingress health.
+
+### 3.4. Install or upgrade the controller
+
+```bash
+helm upgrade --install nginx-ingress nginx-stable/nginx-ingress \
+  --version 2.8.1 \
+  --namespace nginx-ingress \
+  --create-namespace \
+  -f k8s/kind/nginx-values.yaml \
+  --wait \
+  --timeout 5m
+```
+
+The Helm values file is the source of truth for the local NGINX Ingress Controller configuration.
+
+### 3.5. Verify installation
+
+Check the controller:
+
+```bash
+kubectl rollout status deployment/nginx-ingress-controller \
+  -n nginx-ingress --timeout=120s
+
+kubectl get pods -n nginx-ingress -o wide
+kubectl get ingressclass
+```
+
+Check Ingress status:
+
+```bash
+kubectl get ingress -n voting-app
+```
+
+Expected address:
+
+```text
+127.0.0.1
+```
+
+Verify application access:
+
+```bash
+curl -I http://voting.local
+curl -I http://result.voting.local
+```
+
+Both endpoints should return HTTP 200.
+
+Verify Argo CD application health:
+
+```bash
+kubectl get application voting-app-local -n argocd
+```
+
+Expected state:
+
+```text
+NAME               SYNC STATUS   HEALTH STATUS
+voting-app-local   Synced        Healthy
+```
+
+Note: `external-status-address: "127.0.0.1"` is specific to the local Kind environment. Use an appropriate externally reachable address when configuring a production environment.
 
 ## 4. Pull Voting App images
 
@@ -155,6 +328,10 @@ The following pinned versions are used by this local environment:
 
 ## 7. Install Prometheus Stack
 
+```
+kubectl apply -f k8s/monitoring/namespace.yaml 
+ ```
+
 ```bash
 helm upgrade --install prometheus-stack \
   prometheus-community/kube-prometheus-stack \
@@ -164,8 +341,8 @@ helm upgrade --install prometheus-stack \
   --wait \
   --timeout 10m
 ```
-```
-kubectl apply -f k8s/monitoring/prometheus-stack prometheus-rules.yaml 
+``` 
+kubectl apply -f k8s/monitoring/prometheus-stack/prometheus-rules.yaml 
 ```
 ### 7.1. Retrieve the Grafana admin password
 
@@ -438,3 +615,73 @@ kind delete cluster --name voting-local
 ```
 kubectl port-forward -n voting-app svc/db 15432:5432
 ```
+
+## 14. Setup Argo CD
+
+```
+curl -fL --retry 3 \
+  https://raw.githubusercontent.com/argoproj/argo-cd/v3.6.3/manifests/install.yaml \
+  -o k8s/argocd-local/install.yaml
+```
+- Verify manifest
+```
+kubectl kustomize k8s/argocd-local/
+```
+
+- Install argoCD
+```
+kubectl apply --server-side -k k8s/argocd-local/
+```
+```
+kubectl get pods -n argocd
+kubectl get svc -n argocd
+kubectl get deployments -n argocd
+kubectl get statefulsets -n argocd
+```
+- Access argo cd
+
+```
+kubectl port-forward svc/argocd-server -n argocd 8080:443
+```
+- Get pw
+```
+kubectl get secret argocd-initial-admin-secret \
+  -n argocd \
+  -o jsonpath='{.data.password}' | base64 -d
+echo
+```
+
+
+
+General
+
+Các giá | trị cần nhập
+| --- | --- |
+Trường |	Giá trị
+Application Name	| voting-app-local
+Project	| default
+Sync Policy	 | Manual
+Sync Options |	Để mặc định
+Skip Schema Validation	| Không chọn
+
+
+Source
+Trường |	Giá trị
+| --- | --- |
+Repository URL |	https://github.com/NT114-R11/AI-Incident-Diagnosis-Platform.git
+Revision |	main
+Path |	k8s/overlays/local
+
+
+Destination
+
+Trường |	Giá trị
+| --- | --- |
+Cluster URL |	https://kubernetes.default.svc
+Namespace	| voting-app
+
+Kiểm tra Sync Policy
+Đảm bảo các tùy chọn sau chưa được bật:
+- Automated Sync: OFF
+- Prune Resources: OFF
+- Self Heal: OFF

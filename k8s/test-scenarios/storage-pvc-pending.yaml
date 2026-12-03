@@ -1,0 +1,35 @@
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: diagnosis-pending-pvc
+  namespace: voting-app
+  labels:
+    purpose: diagnosis-testing
+spec:
+  accessModes:
+    - ReadWriteOnce
+  storageClassName: non-existent-sc
+  resources:
+    requests:
+      storage: 1Gi
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: diagnosis-storage-test
+  namespace: voting-app
+  labels:
+    app: diagnosis-storage-test
+    purpose: diagnosis-testing
+spec:
+  restartPolicy: Always
+  containers:
+    - name: app
+      image: nginx:alpine
+      volumeMounts:
+        - name: data
+          mountPath: /data
+  volumes:
+    - name: data
+      persistentVolumeClaim:
+        claimName: diagnosis-pending-pvc

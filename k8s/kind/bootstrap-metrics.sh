@@ -219,7 +219,7 @@ wait_for_pod() {
         --for=condition=Ready \
         "pod/${pod}" \
         -n "$NAMESPACE" \
-        --timeout=180s
+        --timeout=360s
 }
 
 # ==========================================================

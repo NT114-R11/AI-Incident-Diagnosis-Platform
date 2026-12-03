@@ -1,0 +1,16 @@
+apiVersion: v1
+kind: Pod
+metadata:
+  name: diagnosis-config-error-test
+  namespace: voting-app
+  labels:
+    app: diagnosis-config-error-test
+    purpose: diagnosis-testing
+spec:
+  restartPolicy: Always
+  containers:
+    - name: app
+      image: nginx:alpine
+      envFrom:
+        - configMapRef:
+            name: missing-app-config

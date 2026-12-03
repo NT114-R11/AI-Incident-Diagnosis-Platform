@@ -59,3 +59,181 @@ spec:
               Container {{ $labels.container }} in Pod {{ $labels.pod }}
               (namespace {{ $labels.namespace }}) has CPU usage above 80%
               of its configured CPU limit for at least 1 minute.
+
+        # Detect high memory usage (>= 512 MiB)
+        - alert: HIGH_MEMORY
+          expr: |
+            sum by (namespace, pod, container) (
+              container_memory_working_set_bytes{
+                namespace="voting-app",
+                container!="",
+                container!="POD"
+              }
+            ) > 536870912
+          for: 1m
+          labels:
+            severity: warning
+          annotations:
+            summary: "Container memory usage exceeds 512 MiB"
+            description: >-
+              Container {{ $labels.container }} in Pod {{ $labels.pod }}
+              (namespace {{ $labels.namespace }}) is using more than 512 MiB of memory.
+
+        # Detect container image pull errors
+        - alert: IMAGE_PULL_BACKOFF
+          expr: |
+            max by (namespace, pod, container) (
+              kube_pod_container_status_waiting_reason{
+                namespace="voting-app",
+                reason=~"ImagePullBackOff|ErrImagePull"
+              }
+            ) == 1
+          for: 1m
+          labels:
+            severity: critical
+          annotations:
+            summary: "Container failed to pull image"
+            description: >-
+              Container {{ $labels.container }} in Pod {{ $labels.pod }}
+              (namespace {{ $labels.namespace }}) is stuck in ImagePullBackOff/ErrImagePull.
+
+        # Detect container config errors (missing ConfigMap/Secret)
+        - alert: CONTAINER_CONFIG_ERROR
+          expr: |
+            max by (namespace, pod, container) (
+              kube_pod_container_status_waiting_reason{
+                namespace="voting-app",
+                reason="CreateContainerConfigError"
+              }
+            ) == 1
+          for: 1m
+          labels:
+            severity: high
+          annotations:
+            summary: "Container failed due to configuration error"
+            description: >-
+              Container {{ $labels.container }} in Pod {{ $labels.pod }}
+              (namespace {{ $labels.namespace }}) is in CreateContainerConfigError.
+
+        # Detect Pods stuck in Pending phase
+        - alert: POD_PENDING
+          expr: |
+            max by (namespace, pod) (
+              kube_pod_status_phase{
+                namespace="voting-app",
+                phase="Pending"
+              }
+            ) == 1
+          for: 1m
+          labels:
+            severity: high
+          annotations:
+            summary: "Pod is stuck in Pending phase"
+            description: >-
+              Pod {{ $labels.pod }} in namespace {{ $labels.namespace }}
+              has been in Pending phase for more than 1 minute.
+
+    - name: voting-app.service
+      interval: 30s
+      rules:
+        # Detect Deployment replica mismatch
+        - alert: DEPLOYMENT_REPLICAS_MISMATCH
+          expr: |
+            (
+              kube_deployment_spec_replicas{namespace="voting-app"}
+              -
+              kube_deployment_status_replicas_available{namespace="voting-app"}
+            ) > 0
+          for: 1m
+          labels:
+            severity: high
+          annotations:
+            summary: "Deployment has unavailable replicas"
+            description: >-
+              Deployment {{ $labels.deployment }} in namespace {{ $labels.namespace }}
+              has fewer available replicas than desired.
+
+        # Detect high inbound traffic / overload
+        - alert: HIGH_TRAFFIC_LOAD
+          expr: |
+            sum by (namespace, pod) (
+              rate(container_network_receive_bytes_total{namespace="voting-app"}[2m])
+            ) > 5242880
+          for: 1m
+          labels:
+            severity: high
+          annotations:
+            summary: "Pod is experiencing high inbound traffic"
+            description: >-
+              Pod {{ $labels.pod }} in namespace {{ $labels.namespace }}
+              is receiving more than 5 MB/s of network traffic.
+
+    - name: voting-app.storage
+      interval: 30s
+      rules:
+        # Detect PVC stuck in Pending
+        - alert: PVC_PENDING
+          expr: |
+            max by (namespace, persistentvolumeclaim) (
+              kube_persistentvolumeclaim_status_phase{
+                namespace="voting-app",
+                phase="Pending"
+              }
+            ) == 1
+          for: 1m
+          labels:
+            severity: high
+          annotations:
+            summary: "PersistentVolumeClaim is stuck in Pending"
+            description: >-
+              PVC {{ $labels.persistentvolumeclaim }} in namespace {{ $labels.namespace }}
+              has been Pending for more than 1 minute.
+
+    - name: cluster.node
+      interval: 30s
+      rules:
+        # Detect Node NotReady
+        - alert: NODE_NOT_READY
+          expr: |
+            kube_node_status_condition{
+              condition="Ready",
+              status="true"
+            } == 0
+          for: 1m
+          labels:
+            severity: critical
+          annotations:
+            summary: "Kubernetes node is NotReady"
+            description: >-
+              Node {{ $labels.node }} has been in NotReady state for more than 1 minute.
+
+        # Detect Node MemoryPressure or DiskPressure
+        - alert: NODE_PRESSURE
+          expr: |
+            kube_node_status_condition{
+              condition=~"MemoryPressure|DiskPressure|PIDPressure",
+              status="true"
+            } == 1
+          for: 1m
+          labels:
+            severity: critical
+          annotations:
+            summary: "Kubernetes node is under resource pressure"
+            description: >-
+              Node {{ $labels.node }} is experiencing {{ $labels.condition }}.
+
+        # Detect Node root filesystem low space (< 15%)
+        - alert: NODE_DISK_LOW
+          expr: |
+            (
+              node_filesystem_avail_bytes{mountpoint="/",fstype!="rootfs"}
+              /
+              node_filesystem_size_bytes{mountpoint="/",fstype!="rootfs"}
+            ) < 0.15
+          for: 2m
+          labels:
+            severity: high
+          annotations:
+            summary: "Node root filesystem available space is below 15%"
+            description: >-
+              Node {{ $labels.instance }} has less than 15% available disk space on /.
