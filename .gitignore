@@ -1,11 +1,21 @@
-# Environment variables
+
+# ==========================================
+# Environment variables & secrets
+# ==========================================
 .env
 .env.*
 !.env.example
 
+*.pem
+*.key
+*.perm
+
+# ==========================================
 # Python
+# ==========================================
 __pycache__/
 *.py[cod]
+*$py.class
 .pytest_cache/
 .venv/
 venv/
@@ -13,40 +23,45 @@ venv/
 dist/
 build/
 
-# Logs
-*.log
-
-# IDE
-.idea/
-.vscode/
-
-# OS
-.DS_Store
-Thumbs.db
-
-# Terraform
-*.tfstate
-*.tfstate.*
-.terraform/
-.terraform.lock.hcl
-*.tfvars
-!*.tfvars.example
-*.pem
-
-
-# Python
-__pycache__/
-*.py[cod]
-*$py.class
-
-
-# coverage
+# Coverage
 .coverage
 htmlcov/
 
-# secrets 
+# ==========================================
+# Logs
+# ==========================================
+*.log
+
+# ==========================================
+# IDE
+# ==========================================
+.idea/
+.vscode/
+
+# ==========================================
+# OS
+# ==========================================
+.DS_Store
+Thumbs.db
+
+# ==========================================
+# Terraform
+# ==========================================
+*.tfstate
+*.tfstate.*
+.terraform/
+*.tfvars
+!*.tfvars.example
+
+# Keep .terraform.lock.hcl committed
+
+# ==========================================
+# Kubernetes secrets
+# ==========================================
 **/secret.yaml
 
+# ==========================================
 # Local working documents
+# ==========================================
 docs/DACN_AI_DIAGNOSIS_HANDOFF_2026-11-17.md
-docs/ke-hoach-hoan-thien-ci-cd-gitops-local.mdkubectl 
+docs/ke-hoach-hoan-thien-ci-cd-gitops-local.md
