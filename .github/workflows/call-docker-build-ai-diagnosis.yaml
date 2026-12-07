@@ -47,7 +47,9 @@ jobs:
             tests/ai/providers/test_gemini_provider.py \
             tests/ai/test_diagnosis_service.py \
             tests/ai/test_model_manager.py \
-            tests/collectors/test_kubernetes_collector.py
+            tests/collectors/test_kubernetes_collector.py \
+            tests/collectors/test_prometheus_collector.py \
+            tests/services/test_extended_diagnosis_rules.py
 
   build:
     name: Build AI Diagnosis Docker Image
@@ -68,3 +70,29 @@ jobs:
     secrets:
       DOCKERHUB_USERNAME: ${{ secrets.DOCKERHUB_USERNAME }}
       DOCKERHUB_TOKEN: ${{ secrets.DOCKERHUB_TOKEN }}
+
+  update-gitops:
+    name: Update Production Image Tag (SHA)
+    needs: build
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Bump ai-diagnosis-service tag to sha-${{ github.sha }}
+        run: |
+          sed -i "s/newTag: .*/newTag: sha-${{ github.sha }}/" k8s/overlays/production/kustomization.yaml
+
+      - name: Commit and push updated tag
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add k8s/overlays/production/kustomization.yaml
+          if ! git diff --cached --quiet; then
+            git commit -m "chore(gitops): bump ai-diagnosis-service to sha-${GITHUB_SHA::7} [skip ci]"
+            git push
+          fi

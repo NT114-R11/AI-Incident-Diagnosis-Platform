@@ -12,3 +12,7 @@ patches:
       - op: replace
         path: /spec/storageClassName
         value: local-path
+
+images:
+  - name: ghcr.io/nt114-r11/ai-incident-diagnosis-platform-ai-diagnosis-service
+    newTag: latest
