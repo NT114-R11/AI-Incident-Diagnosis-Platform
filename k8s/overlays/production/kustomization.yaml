@@ -15,4 +15,4 @@ patches:
 
 images:
   - name: ghcr.io/nt114-r11/ai-incident-diagnosis-platform-ai-diagnosis-service
-    newTag: latest
+    newTag: sha-2e2c99f9a013bf0bb95c8b069add231d44318e28
