@@ -87,13 +87,15 @@ helm upgrade --install nginx-ingress nginx-stable/nginx-ingress \
   --namespace nginx-ingress \
   --create-namespace \
   --set controller.service.type=NodePort \
+  --set controller.service.externalTrafficPolicy=Cluster \
   --set controller.service.httpPort.nodePort=30080 \
   --set controller.service.httpsPort.nodePort=30443 \
+  --skip-schema-validation \
   --timeout 5m || true
 
 log "Installing ArgoCD..."
 kubectl create namespace argocd --dry-run=client -o yaml | kubectl apply -f -
-kubectl apply -n argocd -f https://raw.githubusercontent.com/argoproj/argo-cd/stable/manifests/install.yaml
+kubectl apply --server-side --force-conflicts -n argocd -f https://raw.githubusercontent.com/argoproj/argo-cd/stable/manifests/install.yaml
 
 JOIN_CMD=$(kubeadm token create --print-join-command)
 
