@@ -158,7 +158,7 @@ spec:
           expr: |
             sum by (namespace, pod) (
               rate(container_network_receive_bytes_total{namespace="voting-app"}[2m])
-            ) > 5242880
+            ) > 1048576
           for: 1m
           labels:
             severity: high
@@ -166,7 +166,7 @@ spec:
             summary: "Pod is experiencing high inbound traffic"
             description: >-
               Pod {{ $labels.pod }} in namespace {{ $labels.namespace }}
-              is receiving more than 5 MB/s of network traffic.
+              is receiving more than 1 MB/s of network traffic.
 
     - name: voting-app.storage
       interval: 30s

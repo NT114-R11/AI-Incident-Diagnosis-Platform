@@ -21,8 +21,9 @@ kubectl run "${GENERATOR_POD}" \
   --restart=Never \
   --labels="purpose=diagnosis-testing" \
   -- /bin/sh -c "
-    for i in 1 2 3 4 5 6 7 8; do
-      (while true; do wget -q -O /dev/null http://${TARGET_SERVICE}.${NAMESPACE}.svc.cluster.local/ || true; done) &
+    dd if=/dev/zero bs=65536 count=1 of=/tmp/payload 2>/dev/null
+    for i in \$(seq 1 16); do
+      (while true; do wget -q -O /dev/null --post-file=/tmp/payload http://${TARGET_SERVICE}.${NAMESPACE}.svc.cluster.local/ || true; done) &
     done
     wait
   "
