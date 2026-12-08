@@ -23,6 +23,7 @@ die() { echo "[ERROR] $*" >&2; exit 1; }
 log "Creating namespaces..."
 kubectl create namespace voting-app --dry-run=client -o yaml | kubectl apply -f -
 kubectl create namespace monitoring --dry-run=client -o yaml | kubectl apply -f -
+kubectl label namespace monitoring prometheus=enabled --overwrite
 
 # ==========================================================
 # 2. Tạo Secrets (không commit lên Git)
