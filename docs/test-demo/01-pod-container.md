@@ -64,21 +64,21 @@ kubectl delete -f k8s/test-scenarios/loki-error.yaml
 
 ---
 
-## Scenario 07 – Container Image Pull Error
+## Scenario 07 – Container Image Pull Error (trực tiếp trên `vote`)
 
-**File:** `k8s/test-scenarios/container-image-pull.yaml`  
+**Target:** `deployment/vote` (hoặc file cô lập `k8s/test-scenarios/container-image-pull.yaml`)  
 **Alert:** `IMAGE_PULL_BACKOFF`  
 **Detection:** Prometheus
 
 ### Mục tiêu
-Mô phỏng container cấu hình sai image tag dẫn đến trạng thái `ErrImagePull` / `ImagePullBackOff`.
+Mô phỏng container của service **`vote`** bị cập nhật nhầm tag image không tồn tại dẫn đến `ErrImagePull` / `ImagePullBackOff`.
 
 ### Thực hiện & Manual Monitoring
 
 ```bash
-kubectl apply -f k8s/test-scenarios/container-image-pull.yaml
-kubectl get pods -n voting-app -w
-kubectl describe pod diagnosis-image-pull-test -n voting-app
+kubectl set image deploy/vote vote=ghcr.io/nt114-r11/ai-incident-diagnosis-platform-vote:nonexistent-999 -n voting-app
+kubectl get pods -n voting-app -l app=vote -w
+kubectl describe pod -l app=vote -n voting-app
 ```
 
 - Đối chiếu kết quả rule `IMAGE_PULL_ERROR` và `investigation_steps` từ AI trên Telegram.
@@ -86,7 +86,35 @@ kubectl describe pod diagnosis-image-pull-test -n voting-app
 ### Manual Fix & Cleanup
 
 ```bash
-kubectl delete -f k8s/test-scenarios/container-image-pull.yaml
+kubectl rollout undo deploy/vote -n voting-app
+kubectl rollout status deploy/vote -n voting-app
+```
+
+---
+
+## Scenario 07B – Dependency Failure (`redis` down làm `vote`/`worker` lỗi)
+
+**Target:** `deployment/redis` → ảnh hưởng trực tiếp `vote` & `worker`  
+**Alert:** `DEPLOYMENT_REPLICAS_MISMATCH` / `APPLICATION_ERROR`  
+**Detection:** Prometheus + Loki Ruler
+
+### Mục tiêu
+Mô phỏng lỗi phụ thuộc dây chuyền trong `example-voting-app`: `redis` sập khiến `vote` và `worker` vẫn `Running` nhưng phát sinh lỗi kết nối khi người dùng bình chọn.
+
+### Thực hiện & Manual Monitoring
+
+```bash
+kubectl scale deploy redis -n voting-app --replicas=0
+# Truy cập http://voting.local:30080 và bấm Vote để phát sinh lỗi trên vote/worker
+kubectl logs -n voting-app deploy/vote --tail=10
+kubectl logs -n voting-app deploy/worker --tail=10
+```
+
+### Manual Fix & Cleanup
+
+```bash
+kubectl scale deploy redis -n voting-app --replicas=1
+kubectl rollout status deploy/redis -n voting-app
 ```
 
 ---

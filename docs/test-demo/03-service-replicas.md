@@ -1,85 +1,64 @@
-# Nhóm 03 – Lỗi Service & Replicas
+# Nhóm 03 – Lỗi Service, Replicas & Network (trên `voting-app`)
 
-Kịch bản kiểm tra lỗi ở tầng Deployment replicas và Kubernetes Service / Endpoints:
+Các kịch bản kiểm tra lỗi ở tầng Deployment replicas, Service/Endpoints và kết nối mạng trực tiếp trên `example-voting-app`:
 
-- **Scenario 06** – Service & Replicas Broken (`DEPLOYMENT_REPLICAS_MISMATCH` / `POD_PENDING`)
+1. **Scenario 06** – Replicas quá tải / không đủ (`deployment/vote` scale 20)
+2. **Scenario 11** – Network / Service Port Mismatch (`svc/result` sai `targetPort`)
+
+*(Nếu cần chạy cô lập không ảnh hưởng `vote`/`result`, có thể dùng `k8s/test-scenarios/service-replicas-broken.yaml` và `k8s/test-scenarios/network-service-mismatch.yaml`).*
 
 ---
 
-## Scenario 06 – Service & Replicas Broken
+## Scenario 06 – Replicas không khả dụng (trực tiếp trên `vote`)
 
-**File:** `k8s/test-scenarios/service-replicas-broken.yaml`  
+**Target:** `deployment/vote`  
 **Alert:** `DEPLOYMENT_REPLICAS_MISMATCH` / `POD_PENDING`  
 **Detection:** Prometheus
 
 ### Mục tiêu
-Mô phỏng Deployment thiếu replicas (`0/3` ready do yêu cầu memory quá lớn) và Service trỏ sai `selector` dẫn đến `0 endpoints`.
+Mô phỏng `deployment/vote` bị scale quá tài nguyên cụm (`20` replicas), dẫn đến nhiều Pod bị kẹt `Pending` (`ready_replicas < desired_replicas`).
 
 ### Thực hiện & Manual Monitoring
 
-1. Tạo sự cố:
-
 ```bash
-kubectl apply -f k8s/test-scenarios/service-replicas-broken.yaml
+kubectl scale deploy vote -n voting-app --replicas=20
+kubectl get deploy,pods -n voting-app -l app=vote
+kubectl describe deploy vote -n voting-app
 ```
 
-2. Manual monitoring (người quản trị tự kiểm tra trước khi đối chiếu AI):
-
-```bash
-kubectl get deploy,svc,endpoints -n voting-app
-kubectl describe deploy diagnosis-replicas-broken -n voting-app
-kubectl describe svc diagnosis-broken-svc -n voting-app
-```
-
-3. Kiểm tra alert `DEPLOYMENT_REPLICAS_MISMATCH` / `POD_PENDING`, đối chiếu rule-based findings (`DEPLOYMENT_REPLICAS_MISMATCH`, `SERVICE_NO_ENDPOINTS`) và gợi ý của Gemini trên Telegram.
+- Kiểm tra alert `DEPLOYMENT_REPLICAS_MISMATCH` / `POD_PENDING`, đối chiếu rule-based findings và gợi ý của Gemini trên Telegram.
 
 ### Manual Fix & Cleanup
 
 ```bash
-kubectl delete -f k8s/test-scenarios/service-replicas-broken.yaml
+kubectl scale deploy vote -n voting-app --replicas=1
 ```
 
 ---
 
-## Scenario 11 – Network / Service Port Mismatch (`Connection Refused`)
+## Scenario 11 – Network / Service Port Mismatch (trực tiếp trên `result`)
 
-**File:** `k8s/test-scenarios/network-service-mismatch.yaml`  
-**Alert:** `APPLICATION_ERROR`  
-**Detection:** Loki Ruler + Kubernetes Collector
+**Target:** `service/result`  
+**Alert:** `APPLICATION_ERROR` (hoặc kiểm tra từ Ingress `502 Bad Gateway`)  
+**Detection:** Kubernetes Collector + Loki Ruler
 
 ### Mục tiêu
-Mô phỏng lỗi kết nối mạng giữa các microservice trong Kubernetes: `diagnosis-net-server` và `diagnosis-net-client` đều `Running` bình thường, nhưng `Service diagnosis-net-svc` cấu hình sai `targetPort: 9999` (trong khi `nginx` nghe ở port `80`), khiến client bị `Connection refused`.
+Mô phỏng lỗi cấu hình mạng trên Service `result` của `example-voting-app`: `Pod result` vẫn `Running`, nhưng `svc/result` cấu hình sai `targetPort: 9999` (trong khi app nghe port `80`), khiến truy cập `http://result.voting.local:30080` bị lỗi kết nối.
 
 ### Thực hiện & Manual Monitoring
 
-1. Tạo sự cố:
-
 ```bash
-kubectl apply -f k8s/test-scenarios/network-service-mismatch.yaml
-kubectl get pods,svc,endpoints -n voting-app -l purpose=diagnosis-testing
+kubectl patch svc result -n voting-app -p '{"spec":{"ports":[{"port":8081,"targetPort":9999}]}}'
+curl -I -H "Host: result.voting.local" http://localhost:30080 || true
+kubectl describe svc result -n voting-app
 ```
 
-2. Manual monitoring:
-
-```bash
-kubectl logs -n voting-app diagnosis-net-client --tail=10
-kubectl describe svc diagnosis-net-svc -n voting-app
-```
-
-3. Kiểm tra Telegram xem `APPLICATION_ERROR` + Gemini có chỉ ra lỗi kết nối tới `diagnosis-net-svc:80` và gợi ý kiểm tra `Service` / `targetPort` không.
+*(Nếu cần tự động sinh log lỗi liên tục vào Loki để kích hoạt alert `APPLICATION_ERROR` ngay lập tức, chạy thêm file cô lập `kubectl apply -f k8s/test-scenarios/network-service-mismatch.yaml`).*
 
 ### Manual Fix & Cleanup
 
-Thử tự tay fix bằng cách sửa `targetPort` của `diagnosis-net-svc` về `80` rồi xem log client hết lỗi:
+Khôi phục `targetPort` của `svc/result` về `80`:
 
 ```bash
-kubectl patch svc diagnosis-net-svc -n voting-app --type='json' \
-  -p='[{"op": "replace", "path": "/spec/ports/0/targetPort", "value": 80}]'
-kubectl logs -n voting-app diagnosis-net-client --tail=5
-```
-
-Cleanup:
-
-```bash
-kubectl delete -f k8s/test-scenarios/network-service-mismatch.yaml
+kubectl patch svc result -n voting-app -p '{"spec":{"ports":[{"port":8081,"targetPort":80}]}}'
 ```

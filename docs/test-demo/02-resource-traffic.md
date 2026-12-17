@@ -64,42 +64,34 @@ kubectl delete -f k8s/test-scenarios/prometheus-memory.yaml
 
 ---
 
-## Scenario 05 – Access / Traffic Overload
+## Scenario 05 – Access / Traffic Overload (trên `vote` của Voting App)
 
-**Files:** `k8s/test-scenarios/traffic-overload-target.yaml` + `scripts/simulate-traffic.sh`  
-**Alert:** `HIGH_TRAFFIC_LOAD` / `HIGH_CPU`  
+**Script:** `scripts/simulate-traffic.sh`  
+**Alert:** `HIGH_TRAFFIC_LOAD`  
 **Detection:** Prometheus
 
 ### Mục tiêu
-Mô phỏng lưu lượng truy cập tăng đột biến vào Service gây quá tải CPU và tăng băng thông mạng vào Pod.
+Mô phỏng lưu lượng truy cập tăng đột biến trực tiếp vào service **`vote`** (port `8080`) của ứng dụng Voting App, làm lưu lượng inbound vượt ngưỡng `50 KB/s` và đẩy tải lên Redis/Worker/DB.
 
 ### Thực hiện & Manual Monitoring
 
-1. Deploy target workload và service:
+1. Bắt đầu bắn tải giả lập trực tiếp vào `vote:8080`:
 
 ```bash
-kubectl apply -f k8s/test-scenarios/traffic-overload-target.yaml
-kubectl rollout status deploy/diagnosis-traffic-target -n voting-app
+./scripts/simulate-traffic.sh vote 8080
 ```
 
-2. Bắt đầu bắn tải giả lập:
+2. Manual monitoring:
 
 ```bash
-./scripts/simulate-traffic.sh diagnosis-traffic-target
-```
-
-3. Manual monitoring:
-
-```bash
-kubectl top pods -n voting-app
+kubectl logs -f deploy/vote -n voting-app --tail=20
 kubectl get pods -n voting-app
 ```
 
-- Kiểm tra Prometheus alert (`HIGH_TRAFFIC_LOAD` / `HIGH_CPU`), Alertmanager và đối chiếu `investigation_steps` mà Gemini gửi về Telegram.
+- Kiểm tra Prometheus alert `HIGH_TRAFFIC_LOAD` (cho Pod `vote`), Alertmanager và đối chiếu `investigation_steps` mà Gemini gửi về Telegram.
 
 ### Manual Fix & Cleanup
 
 ```bash
 ./scripts/simulate-traffic.sh --stop
-kubectl delete -f k8s/test-scenarios/traffic-overload-target.yaml
 ```

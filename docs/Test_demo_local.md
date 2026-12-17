@@ -106,3 +106,19 @@ Xác nhận vòng đời: **Inactive → Firing (`created` / `updated` không tr
 
 - Chỉ chạy **một kịch bản** tại một thời điểm, đợi hệ thống trở về bình thường trước khi chạy kịch bản tiếp theo.
 - Luôn cleanup workload test sau khi kiểm chứng xong.
+
+---
+
+## 6. Bảng lệnh tạo lỗi trực tiếp trên app mục tiêu (`voting-app`)
+
+Dùng khi demo thực tế trên `vote`, `result`, `worker`, `redis` (riêng Storage/PVC dùng file test riêng để tránh ảnh hưởng dữ liệu `db`):
+
+| Nhóm lỗi | Lệnh tạo lỗi trực tiếp | Lệnh Manual Fix |
+| :--- | :--- | :--- |
+| **Access / Traffic Overload (`vote`)** | `./scripts/simulate-traffic.sh vote 8080` | `./scripts/simulate-traffic.sh --stop` |
+| **Replicas quá tải (`vote`)** | `kubectl scale deploy vote -n voting-app --replicas=20` | `kubectl scale deploy vote -n voting-app --replicas=1` |
+| **Dependency sập (`redis` down)** | `kubectl scale deploy redis -n voting-app --replicas=0` | `kubectl scale deploy redis -n voting-app --replicas=1` |
+| **Container Image lỗi (`vote`)** | `kubectl set image deploy/vote vote=nginx:nonexistent-999 -n voting-app` | `kubectl rollout undo deploy/vote -n voting-app` |
+| **Network / Service sai port (`result`)** | `kubectl patch svc result -n voting-app -p '{"spec":{"ports":[{"port":8081,"targetPort":9999}]}}'` | `kubectl patch svc result -n voting-app -p '{"spec":{"ports":[{"port":8081,"targetPort":80}]}}'` |
+| **Node Unschedulable** | `./scripts/simulate-node-issue.sh` | `./scripts/simulate-node-issue.sh --recover` |
+| **Storage / PVC Pending** | `kubectl apply -f k8s/test-scenarios/storage-pvc-pending.yaml` | `kubectl delete -f k8s/test-scenarios/storage-pvc-pending.yaml` |

@@ -162,7 +162,7 @@ def detect_high_traffic_overload(context: IncidentContext) -> list[DiagnosisFind
     net_metrics = metrics.get("network_rx", {}).get("result", [])
     findings = []
 
-    threshold_bytes_per_sec = 1 * 1024 * 1024  # 1 MB/s
+    threshold_bytes_per_sec = 50 * 1024  # 50 KB/s
 
     for item in net_metrics:
         metric = item.get("metric", {})
@@ -183,15 +183,15 @@ def detect_high_traffic_overload(context: IncidentContext) -> list[DiagnosisFind
             continue
 
         pod_name = metric.get("pod")
-        mb_per_sec = rx_rate / (1024 * 1024)
+        kb_per_sec = rx_rate / 1024
         findings.append(
             DiagnosisFinding(
                 rule_id="HIGH_TRAFFIC_OVERLOAD",
                 category="high_traffic_overload",
                 title="High inbound network traffic detected",
                 description=(
-                    f"Pod '{pod_name}' is receiving {mb_per_sec:.2f} MB/s "
-                    "(exceeds 1.00 MB/s threshold)."
+                    f"Pod '{pod_name}' is receiving {kb_per_sec:.2f} KB/s "
+                    "(exceeds 50.00 KB/s threshold)."
                 ),
                 severity="high",
                 confidence=0.85,
