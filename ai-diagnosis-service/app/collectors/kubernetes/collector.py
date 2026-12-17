@@ -258,6 +258,14 @@ class KubernetesCollector:
                 "namespace": svc.metadata.namespace,
                 "type": svc.spec.type,
                 "selector": svc.spec.selector or {},
+                "ports": [
+                    {
+                        "port": p.port,
+                        "target_port": str(p.target_port),
+                        "protocol": p.protocol,
+                    }
+                    for p in (svc.spec.ports or [])
+                ],
                 "ready_endpoints": counts["ready"],
                 "not_ready_endpoints": counts["not_ready"],
             })

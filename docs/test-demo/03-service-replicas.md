@@ -38,3 +38,48 @@ kubectl describe svc diagnosis-broken-svc -n voting-app
 ```bash
 kubectl delete -f k8s/test-scenarios/service-replicas-broken.yaml
 ```
+
+---
+
+## Scenario 11 – Network / Service Port Mismatch (`Connection Refused`)
+
+**File:** `k8s/test-scenarios/network-service-mismatch.yaml`  
+**Alert:** `APPLICATION_ERROR`  
+**Detection:** Loki Ruler + Kubernetes Collector
+
+### Mục tiêu
+Mô phỏng lỗi kết nối mạng giữa các microservice trong Kubernetes: `diagnosis-net-server` và `diagnosis-net-client` đều `Running` bình thường, nhưng `Service diagnosis-net-svc` cấu hình sai `targetPort: 9999` (trong khi `nginx` nghe ở port `80`), khiến client bị `Connection refused`.
+
+### Thực hiện & Manual Monitoring
+
+1. Tạo sự cố:
+
+```bash
+kubectl apply -f k8s/test-scenarios/network-service-mismatch.yaml
+kubectl get pods,svc,endpoints -n voting-app -l purpose=diagnosis-testing
+```
+
+2. Manual monitoring:
+
+```bash
+kubectl logs -n voting-app diagnosis-net-client --tail=10
+kubectl describe svc diagnosis-net-svc -n voting-app
+```
+
+3. Kiểm tra Telegram xem `APPLICATION_ERROR` + Gemini có chỉ ra lỗi kết nối tới `diagnosis-net-svc:80` và gợi ý kiểm tra `Service` / `targetPort` không.
+
+### Manual Fix & Cleanup
+
+Thử tự tay fix bằng cách sửa `targetPort` của `diagnosis-net-svc` về `80` rồi xem log client hết lỗi:
+
+```bash
+kubectl patch svc diagnosis-net-svc -n voting-app --type='json' \
+  -p='[{"op": "replace", "path": "/spec/ports/0/targetPort", "value": 80}]'
+kubectl logs -n voting-app diagnosis-net-client --tail=5
+```
+
+Cleanup:
+
+```bash
+kubectl delete -f k8s/test-scenarios/network-service-mismatch.yaml
+```

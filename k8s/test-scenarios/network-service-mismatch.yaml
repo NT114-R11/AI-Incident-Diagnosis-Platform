@@ -1,0 +1,62 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: diagnosis-net-server
+  namespace: voting-app
+  labels:
+    app: diagnosis-net-server
+    purpose: diagnosis-testing
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: diagnosis-net-server
+  template:
+    metadata:
+      labels:
+        app: diagnosis-net-server
+        purpose: diagnosis-testing
+    spec:
+      containers:
+        - name: nginx
+          image: nginx:alpine
+          ports:
+            - containerPort: 80
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: diagnosis-net-svc
+  namespace: voting-app
+  labels:
+    purpose: diagnosis-testing
+spec:
+  selector:
+    app: diagnosis-net-server
+  ports:
+    - port: 80
+      # Intentional misconfiguration: nginx listens on 80, not 9999
+      targetPort: 9999
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: diagnosis-net-client
+  namespace: voting-app
+  labels:
+    app: diagnosis-net-client
+    purpose: diagnosis-testing
+spec:
+  restartPolicy: Always
+  containers:
+    - name: client
+      image: busybox:1.36
+      command: ["/bin/sh", "-c"]
+      args:
+        - |
+          while true; do
+            if ! wget -T 2 -q -O /dev/null http://diagnosis-net-svc.voting-app.svc.cluster.local/; then
+              echo "$(date) ERROR network connection failed: connection refused calling diagnosis-net-svc:80"
+            fi
+            sleep 5
+          done
