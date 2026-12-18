@@ -18,3 +18,6 @@ spec:
       - image: ghcr.io/nt114-r11/ai-incident-diagnosis-platform-worker:latest
         name: worker
         imagePullPolicy: Always
+        envFrom:
+          - secretRef:
+              name: postgres-secret
