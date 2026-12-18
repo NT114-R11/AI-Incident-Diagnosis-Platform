@@ -16,7 +16,14 @@ namespace Worker
         {
             try
             {
-                var pgsql = OpenDbConnection("Server=db;Username=postgres;Password=postgres;");
+                var connectionString = new NpgsqlConnectionStringBuilder
+                {
+                    Host = "db",
+                    Database = Environment.GetEnvironmentVariable("POSTGRES_DB") ?? "postgres",
+                    Username = Environment.GetEnvironmentVariable("POSTGRES_USER") ?? "postgres",
+                    Password = Environment.GetEnvironmentVariable("POSTGRES_PASSWORD") ?? "postgres"
+                }.ConnectionString;
+                var pgsql = OpenDbConnection(connectionString);
                 var redisConn = OpenRedisConnection("redis");
                 var redis = redisConn.GetDatabase();
 
@@ -46,7 +53,7 @@ namespace Worker
                         if (!pgsql.State.Equals(System.Data.ConnectionState.Open))
                         {
                             Console.WriteLine("Reconnecting DB");
-                            pgsql = OpenDbConnection("Server=db;Username=postgres;Password=postgres;");
+                            pgsql = OpenDbConnection(connectionString);
                         }
                         else
                         { // Normal +1 vote requested
